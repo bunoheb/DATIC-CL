@@ -14,3 +14,5 @@ data_samples/
 data_heldout224/
 rvl_cdip_partial/
 data/heldout/
+data/splits_check/
+data/splits_auto/

@@ -106,9 +106,10 @@ def get_train_valid_dataset(csv_path, test_ratio, valid_ratio, noise_ratio, tran
         train_indices_frac = train_indices
 
     # ---------- save index and data CSVs ----------
-    # output folder: 'splits/' next to csv_path
+    # output folder: 'splits_auto/' next to csv_path
+    # (kept apart from data/splits/, whose files also hold score, pre_loss and difficulty)
     base_dir = os.path.dirname(csv_path)
-    splits_dir = os.path.join(base_dir, "splits")
+    splits_dir = os.path.join(base_dir, "splits_auto")
     os.makedirs(splits_dir, exist_ok=True)
 
     # (1) index CSVs

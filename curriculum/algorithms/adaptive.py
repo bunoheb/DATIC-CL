@@ -130,6 +130,6 @@ class AdaptiveTrainer(BaseTrainer):
 
         super(AdaptiveTrainer, self).__init__(
             data_name, net_name, device_name, num_epochs, random_seed, batch_size, 
-            learning_rate, use_huggingface, cl 
+            learning_rate, use_huggingface, cl=cl
         )
 

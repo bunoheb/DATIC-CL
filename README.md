@@ -86,12 +86,15 @@ TensorFlow, which provides the ResNet-50 used for image cosine similarity. A CPU
    - Each copy was made by saving the TIFF as an RGB JPEG (Pillow, quality 75), resizing it to
      224x224 with bicubic interpolation and saving it again as JPEG (quality 75).
      Place the copies at these paths.
-3. The splits are in `data/splits/`. Seed 42 gives 64,000 training, 16,000 validation and
-   20,000 test images. To regenerate the three split files:
+3. The splits are in `data/splits/`: 64,000 training, 16,000 validation and 20,000 test
+   images. They come from two random 80:20 splits of the rows of
+   `data/rvl_cdip_dataset_100k.csv` (seed 42). To check them, run:
 
    ```bash
-   python scripts/split_dataset.py --csv data/rvl_cdip_dataset_100k.csv --seed 42 --outdir data/splits
+   python scripts/split_dataset.py --csv data/rvl_cdip_dataset_100k.csv --outdir data/splits_check
    ```
+
+   The output lists the same images in the same order as `data/splits/`.
 
 4. `data/splits/train.csv` holds the training split together with the auxiliary loss
    (`pre_loss`) of every training image. The scripts in `scripts/` read `pre_loss` from this file.
@@ -221,7 +224,9 @@ python train_AutoCL.py --variant SPL --data rvl --net convnet4 --seed 42 --epoch
   --batch-size 64 --lr 1e-4 --start-rate 0.5 --grow-epochs 149 --grow-fn linear --weight-fn hard
 ```
 ACL also needs a teacher checkpoint (`--teacher`). The ACL analyses follow a separate
-100-epoch protocol, described in the paper.
+100-epoch protocol, described in the paper. `train_AutoCL.py` reads
+`data/rvl_cdip_dataset_100k.csv` and splits it with seed 42, which gives the same
+training, validation and test images as `data/splits/`.
 
 ---
 

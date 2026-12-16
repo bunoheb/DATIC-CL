@@ -49,7 +49,7 @@ class ImageClassifier():
             print(f"   (Split CSVs should already contain 'difficulty' column)")
         else:
             # Use full dataset CSV
-            data_path = self.data_csv or 'data/ablation_full/data_with_combined_difficulty_new.csv'
+            data_path = self.data_csv or 'data/rvl_cdip_dataset_100k.csv'  # split internally (seed 42), same as data/splits/
             print(f"Data path in ImageClassifier: {data_path}")
 
         # pass the data options through
