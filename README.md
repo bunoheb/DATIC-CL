@@ -228,6 +228,10 @@ ACL also needs a teacher checkpoint (`--teacher`). The ACL analyses follow a sep
 `data/rvl_cdip_dataset_100k.csv` and splits it with seed 42, which gives the same
 training, validation and test images as `data/splits/`.
 
+**DCL**
+
+DCL (Wang et al., 2019) was run as a comparison method with a separate implementation that is not included in this repository. Its seed-level results are given in Supplementary S1b.
+
 ---
 
 ## Evaluation
