@@ -1,0 +1,6 @@
+condition,seed,run_dir,test20k_acc_logged
+Reverse order (Root),22,backup/20261205-224124,71.925
+Reverse order (Root),42,backup/20261205-153407,71.455
+Reverse order (Root),72,backup/20261206-070309,71.960
+Reverse order (Root),123,runs/PreCL/rvl/root/seed123/20261206-103646,71.635
+Reverse order (Root),1234,backup/20261206-143425,71.885

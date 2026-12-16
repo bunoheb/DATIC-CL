@@ -1,0 +1,36 @@
+condition,seed,run_dir,test20k_acc_logged
+No-CL,22,runs/Base/rvl/convnet4/seed22/20261205-115402,73.1
+No-CL,42,runs/Base/rvl/convnet4/seed42/20261020-100339,73.18
+No-CL,72,runs/Base/rvl/convnet4/seed72/20261024-000759,73.36
+No-CL,123,runs/Base/rvl/convnet4/seed123/20261205-224158,73.535
+No-CL,1234,runs/Base/rvl/convnet4/seed1234/20261024-144632,73.575
+DATIC-CL (Root),22,runs/PreCL/rvl/root/seed22/20261008-081908,72.935
+DATIC-CL (Root),42,runs/PreCL/rvl/root/seed42/20261007-222012,72.88
+DATIC-CL (Root),72,runs/PreCL/rvl/root/seed72/20261008-231533,73.405
+DATIC-CL (Root),123,runs/PreCL/rvl/root/seed123/20261009-073148,72.885
+DATIC-CL (Root),1234,runs/PreCL/rvl/root/seed1234/20261009-150304,73.02
+DATIC-CL (Linear),22,runs/PreCL/rvl/linear/seed22/20261011-132807,72.435
+DATIC-CL (Linear),42,runs/PreCL/rvl/linear/seed42/20261010-223712,72.63
+DATIC-CL (Linear),72,runs/PreCL/rvl/linear/seed72/20261011-222156,72.19
+DATIC-CL (Linear),123,runs/PreCL/rvl/linear/seed123/20261012-072638,72.6
+DATIC-CL (Linear),1234,runs/PreCL/rvl/linear/seed1234/20261012-140226,72.56
+DATIC-CL (Step),22,runs/PreCL/rvl/step/seed22/20261014-081041,72.29
+DATIC-CL (Step),42,runs/PreCL/rvl/step/seed42/20261012-225720,72.765
+DATIC-CL (Step),72,runs/PreCL/rvl/step/seed72/20261016-072647,72.95
+DATIC-CL (Step),123,runs/PreCL/rvl/step/seed123/20261017-101009,72.345
+DATIC-CL (Step),1234,runs/PreCL/rvl/step/seed1234/20261018-100551,72.695
+Equal weights (Root),22,runs/PreCL/rvl/root/seed22/20260929-073148,72.61
+Equal weights (Root),42,runs/PreCL/rvl/root/seed42/20260928-225237,72.25
+Equal weights (Root),72,runs/PreCL/rvl/root/seed72/20260929-140311,72.67
+Equal weights (Root),123,runs/PreCL/rvl/root/seed123/20260929-221129,72.27
+Equal weights (Root),1234,runs/PreCL/rvl/root/seed1234/20260930-070332,72.49
+Loss-only (Root),22,runs/PreCL/rvl/root/seed22/20261005-222509,72.92
+Loss-only (Root),42,runs/PreCL/rvl/root/seed42/20261005-110902,72.68
+Loss-only (Root),72,runs/PreCL/rvl/root/seed72/20261006-080909,72.325
+Loss-only (Root),123,runs/PreCL/rvl/root/seed123/20261006-210329,72.53
+Loss-only (Root),1234,runs/PreCL/rvl/root/seed1234/20261007-073026,72.41
+Random order 1 (Root),22,runs/PreCL/rvl/root/seed22/20261003-103832,73.175
+Random order 1 (Root),42,runs/PreCL/rvl/root/seed42/20261002-234127,72.855
+Random order 1 (Root),72,runs/PreCL/rvl/root/seed72/20261003-171402,72.99
+Random order 1 (Root),123,runs/PreCL/rvl/root/seed123/20261003-235917,72.8
+Random order 1 (Root),1234,runs/PreCL/rvl/root/seed1234/20261004-111125,72.76

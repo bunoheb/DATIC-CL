@@ -25,7 +25,11 @@ def get_dataset(data_dir, data_name):
     return data_dict[data_name](data_dir)
 
 
-def get_dataset_with_noise(data_dir, data_name, use_huggingface=True):
+def get_dataset_with_noise(data_dir, data_name, use_huggingface=False,
+                           train_frac=1.0, sample_seed=None, subset_indices_path=None,
+                           # pre-split CSV options
+                           train_csv_path=None, val_csv_path=None, test_csv_path=None,
+                           **kwargs):
     """Load Hugging Face or CSV dataset according to data_name"""
 
     if 'noise' in data_name:
@@ -39,12 +43,22 @@ def get_dataset_with_noise(data_dir, data_name, use_huggingface=True):
     else:
         noise_ratio = 0.0
 
-    # ✅ `use_huggingface` check
-    print(f"🔥 use_huggingface in get_dataset_with_noise: {use_huggingface}")
+    print(f"use_huggingface in get_dataset_with_noise: {use_huggingface}")
 
-    # dataset name validation
     assert data_name in data_dict, \
         'Assert Error: data_name should be in ' + str(list(data_dict.keys()))
 
-    # dataset loader function
-    return data_dict[data_name](data_dir, noise_ratio=noise_ratio, use_huggingface=use_huggingface)
+    # pass all options
+    return data_dict[data_name](
+        data_dir,
+        noise_ratio=noise_ratio,
+        use_huggingface=use_huggingface,
+        train_frac=train_frac,
+        sample_seed=sample_seed,
+        subset_indices_path=subset_indices_path,
+        # pass through
+        train_csv_path=train_csv_path,
+        val_csv_path=val_csv_path,
+        test_csv_path=test_csv_path,
+        **kwargs
+    )

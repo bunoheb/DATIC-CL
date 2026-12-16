@@ -1,4 +1,3 @@
-from datasets import load_dataset
 from torch.utils.data import Dataset, DataLoader
 from torchvision import transforms
 import torch
@@ -12,11 +11,12 @@ class DocumentDataset(Dataset):
 
         print(f"Loading Hugging Face RVL-CDIP split: {split}")
         
-        # ✅ Load the data
+        # Load the data
+        from datasets import load_dataset  # optional dependency (--use-huggingface only)
         self.dataset = load_dataset("rvl_cdip", split=split)
         self.transform = transform or transforms.Compose([
             transforms.Resize((224, 224)),  
-            transforms.Grayscale(num_output_channels=3),  # 🚀 3channel transformation
+            transforms.Grayscale(num_output_channels=3),  # 3-channel grayscale
             transforms.ToTensor(),
             transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
         ])
@@ -29,7 +29,7 @@ class DocumentDataset(Dataset):
     def __getitem__(self, idx): 
         
         if isinstance(idx, torch.Tensor):
-            idx = idx.item()  # 🚀 Tensor to int
+            idx = idx.item()  # tensor to int
         try:
             item = self.dataset[idx]
         except Exception as e:
@@ -63,7 +63,7 @@ class DocumentDataset(Dataset):
 
 
 
-# ✅ data value check
+# data value check
 def collate_fn(batch):
     batch = [b for b in batch if b is not None]  
     

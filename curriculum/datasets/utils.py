@@ -2,6 +2,7 @@ import random
 import numpy as np
 import torch
 from torch.utils.data import Dataset
+from torch.utils.data._utils.collate import default_collate
 
 
 
@@ -49,5 +50,12 @@ class Cutout(object):
         return img
 
 
+def collate_fn(batch):
+    # drop samples for which __getitem__ returned None
+    batch = [b for b in batch if b is not None]
+    if not batch:
+        return None  # empty batches are skipped in the training loop
+    return default_collate(batch)
 
+    
 # TODO: Lighting

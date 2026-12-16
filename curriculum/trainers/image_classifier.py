@@ -10,53 +10,79 @@ class ImageClassifier():
     def __init__(self, data_name, net_name, device_name, num_epochs, random_seed,
                  algorithm_name, data_prepare, model_prepare, data_curriculum, 
                  model_curriculum, loss_curriculum, batch_size, learning_rate=1e-4, 
-                 use_huggingface=False): 
+                 use_huggingface=False,
+                 # data options passed through to the dataset builder
+                 data_csv=None, train_frac=1.0, sample_seed=None, subset_indices_path=None,
+                 train_csv_path=None, val_csv_path=None, test_csv_path=None): 
         self.random_seed = random_seed
-        
+        # curriculum callbacks
         self.data_prepare = data_prepare
         self.model_prepare = model_prepare
         self.data_curriculum = data_curriculum
         self.model_curriculum = model_curriculum
         self.loss_curriculum = loss_curriculum
+        # hparams
         self.batch_size = batch_size  
         self.learning_rate = learning_rate
-        self.use_huggingface = use_huggingface  
+        self.use_huggingface = use_huggingface
+        # keep the data options
+        self.data_csv = data_csv
+        self.train_frac = train_frac
+        self.sample_seed = sample_seed
+        self.subset_indices_path = subset_indices_path
+        self.train_csv_path = train_csv_path
+        self.val_csv_path = val_csv_path
+        self.test_csv_path = test_csv_path
 
         self._init_dataloader(data_name)
         self._init_model(data_name, net_name, device_name, num_epochs)
         self._init_logger(algorithm_name, data_name, net_name, num_epochs, random_seed)
 
     def _init_dataloader(self, data_name):
-        print(f"🔥 use_huggingface in ImageClassifier: {self.use_huggingface}")  # for debugging
-
-        # ✅ set the dynamic data path
-        if not self.use_huggingface:
-            data_path = 'data/data_with_combined_difficulty.csv'  # ✅ CSV path
+        if self.use_huggingface:
+            data_path = None
+            print(f"Using Hugging Face dataset")
+        elif self.train_csv_path is not None:
+            # Pre-split CSVs provided - they should contain difficulty
+            data_path = self.data_csv  # Fallback only
+            print(f"Using pre-split CSVs: {self.train_csv_path}, {self.val_csv_path}, {self.test_csv_path}")
+            print(f"   (Split CSVs should already contain 'difficulty' column)")
         else:
-            data_path = None  
+            # Use full dataset CSV
+            data_path = self.data_csv or 'data/ablation_full/data_with_combined_difficulty_new.csv'
+            print(f"Data path in ImageClassifier: {data_path}")
 
-        print(f"🔥 Data path in ImageClassifier: {data_path}")  # or debugging
-
-        # ✅ Using `data_path`
+        # pass the data options through
         train_dataset, valid_dataset, test_dataset = get_dataset_with_noise(
-            data_path, data_name, use_huggingface=self.use_huggingface
+            data_path, data_name,
+            use_huggingface=self.use_huggingface,
+            # options accepted by get_dataset_with_noise
+            train_frac=self.train_frac,
+            sample_seed=self.sample_seed,
+            subset_indices_path=self.subset_indices_path,
+            train_csv_path=self.train_csv_path,
+            val_csv_path=self.val_csv_path,
+            test_csv_path=self.test_csv_path,
         )
 
-        # ✅ `collate_fn`
+        # `collate_fn`
         if self.use_huggingface:
             from ..datasets.document_dataset import collate_fn
         else:
             collate_fn = None 
 
-        # ✅ DataLoader generation
+        # DataLoader generation
         self.train_loader = torch.utils.data.DataLoader(
-            train_dataset, batch_size=self.batch_size, shuffle=True, num_workers=0, pin_memory=True, collate_fn=collate_fn
+            train_dataset, batch_size=self.batch_size, shuffle=True,
+            num_workers=0, pin_memory=True, collate_fn=collate_fn
         )
         self.valid_loader = torch.utils.data.DataLoader(
-            valid_dataset, batch_size=self.batch_size, shuffle=False, num_workers=0, pin_memory=True, collate_fn=collate_fn
+            valid_dataset, batch_size=self.batch_size, shuffle=False,
+            num_workers=0, pin_memory=True, collate_fn=collate_fn
         )
         self.test_loader = torch.utils.data.DataLoader(
-            test_dataset, batch_size=self.batch_size, shuffle=False, num_workers=0, pin_memory=True, collate_fn=collate_fn
+            test_dataset, batch_size=self.batch_size, shuffle=False,
+            num_workers=0, pin_memory=True, collate_fn=collate_fn
         )
 
         # data prepare function
@@ -71,7 +97,7 @@ class ImageClassifier():
         self.epochs = num_epochs
         self.criterion = torch.nn.CrossEntropyLoss(reduction='none')
         self.optimizer = torch.optim.SGD(
-            self.net.parameters(), lr=0.0001, momentum=0.9, weight_decay=5e-4
+            self.net.parameters(), lr=self.learning_rate, momentum=0.9, weight_decay=5e-4
         )
         self.lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             self.optimizer, T_max=self.epochs, eta_min=1e-6
@@ -91,6 +117,14 @@ class ImageClassifier():
 
         self.log_interval = 1
         self.logger = get_logger(os.path.join(self.log_dir, 'train.log'), log_info)
+
+        # also print to the console
+        import logging, sys
+        sh = logging.StreamHandler(sys.stdout)
+        sh.setLevel(logging.INFO)
+        self.logger.addHandler(sh)
+
+        print(f"[LOG] Writing logs to: {self.log_dir}")
         return
 
     def _train(self):

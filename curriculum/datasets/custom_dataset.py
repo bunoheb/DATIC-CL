@@ -1,53 +1,80 @@
+# curriculum/datasets/custom_dataset.py
 import os
 import pandas as pd
 from torchvision import transforms
 from torch.utils.data import Dataset
 from PIL import Image
-import torch
 
 class CustomDataset(Dataset):
-    def __init__(self, csv_path, transform=None, df=None):
-        self.data_df = pd.read_csv(csv_path)
-        
+    def __init__(
+        self,
+        csv_path=None,
+        transform=None,
+        df=None,
+        root_dir="",
+        path_column="newpath_jpg",            # default: newpath_jpg
+        label_column="label",
+        difficulty_column=None,               # detected automatically if None
+    ):
         if df is not None:
-            self.data_df = df
+            self.df = df.copy()
+        elif csv_path is not None:
+            self.df = pd.read_csv(csv_path)
+        else:
+            raise ValueError("Either csv_path or df must be given.")
 
-        # ✅ common transformation
+        self.root_dir = root_dir
+
+        # ---- column checks ----
+        if path_column not in self.df.columns:
+            raise KeyError(f"Column '{path_column}' not found in CSV. Available: {list(self.df.columns)}")
+        if label_column not in self.df.columns:
+            raise KeyError(f"Column '{label_column}' not found in CSV.")
+
+        # find the difficulty column
+        if difficulty_column is None:
+            for cand in ["difficulty", "combined_difficulty", "curriculum_score", "diff"]:
+                if cand in self.df.columns:
+                    difficulty_column = cand
+                    break
+        self.difficulty_column = difficulty_column  # None if absent
+
+        # cache values
+        self.paths = self.df[path_column].astype(str).tolist()
+        self.labels = self.df[label_column].astype(int).tolist()
+        if self.difficulty_column is not None:
+            self.difficulties = pd.to_numeric(self.df[self.difficulty_column], errors="coerce").fillna(0.5).astype(float).tolist()
+        else:
+            self.difficulties = [0.5] * len(self.df)
+
+        # default transform
         self.transform = transform or transforms.Compose([
-            transforms.Resize((224, 224)),  
-            transforms.Grayscale(num_output_channels=3),  
+            transforms.Resize((224, 224)),
             transforms.ToTensor(),
-            transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225])
+            transforms.Normalize([0.485, 0.456, 0.406],
+                                 [0.229, 0.224, 0.225]),
         ])
 
     def __len__(self):
-        return len(self.data_df)
+        return len(self.paths)
 
     def __getitem__(self, idx):
-        # image file path
-        img_name = str(self.data_df.iloc[idx]['path'])
+        rel = str(self.paths[idx]).replace("\\", "/").lstrip("/\\")
+        img_path = os.path.join(self.root_dir, rel) if self.root_dir else rel
+        img_path = os.path.normpath(img_path)
 
-        # load the image
         try:
-            image = Image.open(img_name).convert('RGB')
+            img = Image.open(img_path).convert("RGB")
         except Exception as e:
-            print(f"Error loading image: {img_name}, Error: {e}")
-            return torch.zeros((3, 224, 224)), -1, img_name, img_name 
+            # returned None is removed in collate_fn
+            print(f"Error loading image: {img_path}, Error: {e}")
+            return None
 
         if self.transform:
-            image = self.transform(image)
+            img = self.transform(img)
 
-        # get label and score
-        label = self.data_df.iloc[idx]['label']
-        score = self.data_df.iloc[idx]['difficulty']
-            
-        # transform label to int
-        try:
-            label = int(label)
-        except ValueError:
-            print(f"Warning: Invalid label at index {idx}: {label}, setting to 0")
-            label = 0 
+        label = int(self.labels[idx])
+        score = float(self.difficulties[idx])
 
-        return image, label, score, idx
-
-
+        # returns (image, label, difficulty, path)
+        return img, label, score, rel

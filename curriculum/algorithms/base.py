@@ -87,15 +87,26 @@ class BaseTrainer():
     """
 
     def __init__(self, data_name, net_name, device_name, 
-                 num_epochs, random_seed, batch_size, learning_rate, use_huggingface, cl=BaseCL()):
+                 num_epochs, random_seed, batch_size, learning_rate, use_huggingface, 
+                 # data options passed to the rvlcdip dataset builder
+                 data_csv=None, train_frac=1.0, sample_seed=None, subset_indices_path=None, 
+                 train_csv_path=None, val_csv_path=None, test_csv_path=None,
+                 cl=BaseCL()):
         """Initiate the Model Trainer according to data_name."""
         
+        self.random_seed = random_seed
         if data_name.startswith('rvl') or data_name.startswith('imagenet'):
             self.trainer = ImageClassifier(
                 data_name, net_name, device_name, num_epochs, random_seed, 
                 cl.name, cl.data_prepare, cl.model_prepare,
                 cl.data_curriculum, cl.model_curriculum, cl.loss_curriculum, 
-                batch_size, learning_rate, use_huggingface=use_huggingface
+                batch_size, learning_rate, use_huggingface=use_huggingface,
+                # pass through
+                data_csv=data_csv, 
+                train_frac=train_frac, 
+                sample_seed=sample_seed, 
+                subset_indices_path=subset_indices_path,
+                train_csv_path=train_csv_path, val_csv_path=val_csv_path, test_csv_path=test_csv_path
             )
         else:
             raise NotImplementedError()
@@ -139,9 +150,9 @@ class BaseTrainer():
     def initialize_model(self, reset_model=False, seed=None):
         """Initialize the classifier model"""
 
-        # ✅ If training phase, use `args.seed` 
+        # If training phase, use `args.seed` 
         if seed is None:
-            seed = args.seed  
+            seed = args.random_seed  
 
         if reset_model:
             # Seed setting when initializing classifier
@@ -150,20 +161,20 @@ class BaseTrainer():
             torch.manual_seed(fixed_seed)
             torch.cuda.manual_seed_all(fixed_seed)
 
-            print(f"🔄 New seed: {fixed_seed}")
-            print("🔄 Initialize the model weight")
+            print(f"New seed: {fixed_seed}")
+            print("Initialize the model weight")
 
             self.trainer.net.apply(self.weights_init)  # weight re-initilization
 
-            # ✅ Optimizer and Scheduler
+            # Optimizer and Scheduler
             self.trainer.optimizer = torch.optim.Adam(self.trainer.net.parameters(), lr=self.trainer.learning_rate)
             self.trainer.lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
                 self.trainer.optimizer, T_max=self.trainer.epochs, eta_min=1e-6
             )
         else:
-            print("✅ keep the model weight.")
+            print("Keep the model weights.")
 
-        print("✅ Model initilization complete." if reset_model else "✅ keep the model weight.")
+        print("Model initialization complete." if reset_model else "Keep the model weights.")
         
     @staticmethod
     def weights_init(m):

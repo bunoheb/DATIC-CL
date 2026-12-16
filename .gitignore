@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+runs/
+results/
+temps/
+timing_out/
+audit_out/
+*.pth
+*.pkl
+*.npy
+data_samples/
+.DS_Store
+data_heldout224/
+rvl_cdip_partial/
+data/heldout/

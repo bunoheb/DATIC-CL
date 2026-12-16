@@ -35,7 +35,7 @@ def parse_cli():
     # run-dir meta
     p.add_argument("--method", type=str, default="PreCL", help="Method name for run dir")
     p.add_argument("--data", type=str, default="rvl", help="Dataset name")
-    p.add_argument("--net", type=str, default="convnet", help="Network (e.g., convnet, resnet34)")
+    p.add_argument("--net", type=str, default="convnet4", help="Network (convnet4 = four-layer CNN used in the paper)")
     p.add_argument("--seed", type=int, default=42, help="Random seed")
 
     # training
@@ -43,6 +43,16 @@ def parse_cli():
     p.add_argument("--batch-size", type=int, default=64)
     p.add_argument("--lr", type=float, default=1e-4)
     p.add_argument("--use-huggingface", action="store_true")
+
+    # explicit CSV inputs
+    p.add_argument("--data-csv", type=str, default=None,
+                   help="Full pre-split source CSV. Do not use together with --train-csv.")
+    p.add_argument("--train-csv", type=str, default=None,
+                   help="Pre-split training CSV")
+    p.add_argument("--val-csv", type=str, default=None,
+                   help="Pre-split validation CSV")
+    p.add_argument("--test-csv", type=str, default=None,
+                   help="Pre-split test CSV")
 
     # curriculum schedule
     p.add_argument("--func-type", type=str, default="step", choices=["step", "linear", "root"],
@@ -81,7 +91,11 @@ if __name__ == "__main__":
         use_huggingface=cli.use_huggingface,
         schedule_type=cli.func_type,
         num_steps=cli.num_steps,
-        epochs_per_step=cli.epochs_per_step
+        epochs_per_step=cli.epochs_per_step,
+        data_csv=cli.data_csv,
+        train_csv_path=cli.train_csv,
+        val_csv_path=cli.val_csv,
+        test_csv_path=cli.test_csv
     )
 
     # 3) Fit
@@ -125,6 +139,10 @@ if __name__ == "__main__":
         "batch_size": cli.batch_size,
         "lr": cli.lr,
         "use_huggingface": cli.use_huggingface,
+        "data_csv": cli.data_csv,
+        "train_csv": cli.train_csv,
+        "val_csv": cli.val_csv,
+        "test_csv": cli.test_csv,
         "func_type": cli.func_type,
         "num_steps": cli.num_steps,
         "epochs_per_step": cli.epochs_per_step,

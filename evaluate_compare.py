@@ -30,6 +30,7 @@ def infer_method_variant_from_path(run_dir: str) -> Tuple[str, str]:
       runs/Base/<data>/<net_group>/seed42/<ts>/
       runs/PreCL/<data>/<func_type>/seed42/<ts>/
       runs/AutoCL/<data>/<variant>/seed42/<ts>/
+      runs/TiCRL/<data>/seed42/<ts>/
     """
     parts = run_dir.replace("\\", "/").split("/")
     method, variant = "Unknown", ""
@@ -39,12 +40,15 @@ def infer_method_variant_from_path(run_dir: str) -> Tuple[str, str]:
         # PreCL: runs/PreCL/<data>/<func_type>/seed...
         # AutoCL: runs/AutoCL/<data>/<variant>/seed...
         # Base:  runs/Base/<data>/<net_group>/seed...
+        # TiCRL: runs/TiCRL/<data>/seed...
         if method == "PreCL":
             variant = parts[i+3] if len(parts) > i+3 else ""
         elif method == "AutoCL":
             variant = parts[i+3] if len(parts) > i+3 else ""
         elif method == "Base":
             variant = parts[i+3] if len(parts) > i+3 else ""  # net_group (convnet/resnet/etc)
+        elif method == "TiCRL":
+            variant = "TiCRL"
     except Exception:
         pass
     return method, variant
@@ -52,12 +56,16 @@ def infer_method_variant_from_path(run_dir: str) -> Tuple[str, str]:
 def pick_model_file(run_dir: str, which: str) -> str:
     """
     which in {'best','final'}
-    - Base/PreCL/AutoCL: run_dir/models/{best|final}_classifier_seed*.pth
+    - Other(Base/PreCL/AutoCL): run_dir/models/{best|final}_classifier_seed*.pth
+    - TiCRL(inference only):       run_dir/models/{best|final}_classifier_seed*.pth
     """
     which = which.lower()
     is_best = (which == "best")
 
+    # Ignore train path coming from TiCRL (return empty string)
     parts = run_dir.replace("\\", "/").split("/")
+    if "TiCRL" in parts and "train" in parts:
+        return ""
 
     models_dir = os.path.join(run_dir, "models")
     patt = "best_classifier_seed*.pth" if is_best else "final_classifier_seed*.pth"
@@ -74,10 +82,12 @@ def discover_run_dirs(root: str,
     root = root.rstrip("/\\")
     run_dirs = []
 
+    # TiCRL: inference only
     patterns = [
         f"{root}/Base/*/*/seed*/????????-??????",
         f"{root}/PreCL/*/*/seed*/????????-??????",
         f"{root}/AutoCL/*/*/seed*/????????-??????",
+        f"{root}/TiCRL/*/seed*/inference/????????-??????",
     ]
     cands = []
     for p in patterns:
@@ -103,6 +113,8 @@ def discover_run_dirs(root: str,
                 variant = parts[i+3] if len(parts) > i+3 else ""
             elif method == "Base":  # runs/Base/<data>/<net_group>/seed...
                 variant = parts[i+3] if len(parts) > i+3 else ""
+            elif method == "TiCRL":
+                variant = "TiCRL"
 
             if method_filter:
                 ok_method = method in method_filter
@@ -132,6 +144,8 @@ def discover_run_dirs(root: str,
         seed = ""
         if method in ("PreCL", "AutoCL", "Base"):
             seed = parts[i+4] if len(parts) > i+4 else ""
+        else: # TiCRL
+            seed = parts[i+3] if len(parts) > i+3 else ""
         variant = ""
         if method == "PreCL":
             variant = parts[i+3]
@@ -139,6 +153,8 @@ def discover_run_dirs(root: str,
             variant = parts[i+3]
         elif method == "Base":
             variant = parts[i+3]
+        elif method == "TiCRL":
+            variant = "TiCRL"
 
         key = (method, data, variant, seed)
         buckets.setdefault(key, []).append(d)
@@ -149,14 +165,25 @@ def discover_run_dirs(root: str,
         latest.append(arr_sorted[-1])
     return sorted(latest)
 
-def evaluate_one_run(run_dir: str, which: str = "best") -> Dict:
+def _split_kwargs(cfg: dict, overrides: dict) -> dict:
+    """Split CSVs for BaseTrainer: CLI overrides first, then the run's config.json."""
+    kw = {}
+    for key, arg in (("train_csv", "train_csv_path"), ("val_csv", "val_csv_path"), ("test_csv", "test_csv_path")):
+        val = overrides.get(key) or cfg.get(key)
+        if val:
+            kw[arg] = val
+    if cfg.get("data_csv") and not kw:
+        kw["data_csv"] = cfg["data_csv"]
+    return kw
+
+def evaluate_one_run(run_dir: str, which: str = "best", overrides: dict = None) -> Dict:
     """
     Read run_dir/config.json, create a BaseTrainer, and load the models/<best|final> checkpoint to measure valid/test performance.
     """
     cfg = load_config(run_dir)
     # Mandatory key inference (may be absent, so safely default)
     data = cfg.get("data", "rvl")
-    net  = cfg.get("net", "convnet")
+    net  = cfg.get("net", "convnet4")
     seed = int(cfg.get("seed", 42))
     batch_size = int(cfg.get("batch_size", 64))
     lr = float(cfg.get("lr", 1e-4))
@@ -172,11 +199,13 @@ def evaluate_one_run(run_dir: str, which: str = "best") -> Dict:
         batch_size=batch_size,
         learning_rate=lr,
         use_huggingface=use_hf,
+        **_split_kwargs(cfg, overrides or {}),
     )
 
     # Load model weights
     ckpt = pick_model_file(run_dir, which=which)
     if not ckpt or not os.path.exists(ckpt):
+        # TiCRL train, or skip
         raise FileNotFoundError(f"[{run_dir}] checkpoint not found for {which}")
 
     state = torch.load(ckpt, map_location="cpu")
@@ -204,7 +233,7 @@ def evaluate_one_run(run_dir: str, which: str = "best") -> Dict:
     }
     return out
 
-def evaluate_one_ckpt(row: dict) -> dict:
+def evaluate_one_ckpt(row: dict, overrides: dict = None) -> dict:
     # 1) ckpt_path
     ckpt = row.get("ckpt_path")
     if not ckpt:
@@ -235,6 +264,7 @@ def evaluate_one_ckpt(row: dict) -> dict:
         batch_size=batch_size,
         learning_rate=lr,
         use_huggingface=use_hf,
+        **_split_kwargs(row, overrides or {}),
     )
 
     state = torch.load(ckpt, map_location="cpu")
@@ -263,8 +293,9 @@ def infer_meta_from_filename(path: str):
 
     # net
     if "resnet34" in name: net = "resnet34"
+    elif "convnet4" in name: net = "convnet4"
     elif "convnet" in name: net = "convnet"
-    else: net = "convnet"
+    else: net = "convnet4"
 
     # method/variant
     if name.startswith("acl_"):   method, variant = "AutoCL", "ACL"
@@ -272,6 +303,7 @@ def infer_meta_from_filename(path: str):
     elif name.startswith("linear_"): method, variant = "PreCL", "linear"
     elif name.startswith("step_"):   method, variant = "PreCL", "step"
     elif name.startswith("root_"):   method, variant = "PreCL", "root"
+    elif name.startswith("ticrl_"):  method, variant = "TiCRL", "TiCRL"
     elif "resnet34" in name or "convnet" in name:
         method, variant = "Base", net
     else:
@@ -313,10 +345,10 @@ def parse_cli():
 
     # Usage Mode 2) Auto-navigation
     p.add_argument("--root", type=str, default="runs", help="Root folder to discover runs")
-    p.add_argument("--method-filter", type=str, default="", help="Comma list, e.g. Base,PreCL,AutoCL")
+    p.add_argument("--method-filter", type=str, default="", help="Comma list, e.g. Base,PreCL,AutoCL,TiCRL")
     p.add_argument("--data-filter", type=str, default="", help="Comma list, e.g. rvl")
     p.add_argument("--variant-filter", type=str, default="",
-                   help="Comma list. For PreCL: step/linear/root, AutoCL: ACL/SPL, Base: convnet/resnet")
+                   help="Comma list. For PreCL: step/linear/root, AutoCL: ACL/SPL, Base: convnet/resnet, TiCRL: TiCRL")
     p.add_argument("--latest-only", action="store_true", help="Pick only the latest run per (method,data,variant,seed)")
     p.add_argument("--manifest", type=str, default="",
                    help="CSV with columns: ckpt_path,method,variant,data,net,seed[,which]")
@@ -328,6 +360,10 @@ def parse_cli():
     p.add_argument("--which", type=str, default="best", choices=["best", "final"],
                    help="Which checkpoint to evaluate")
     p.add_argument("--out-root", type=str, default="results", help="Where to save the summary")
+    # Split CSVs (default: the paths stored in each run's config.json)
+    p.add_argument("--train-csv", type=str, default=None)
+    p.add_argument("--val-csv", type=str, default=None)
+    p.add_argument("--test-csv", type=str, default=None)
     return p.parse_args()
 
 # -----------------------------
@@ -337,6 +373,7 @@ if __name__ == "__main__":
     args = parse_cli()
 
     results = []
+    overrides = {"train_csv": args.train_csv, "val_csv": args.val_csv, "test_csv": args.test_csv}
 
     # 1) Auto-detect (use the latest options)
     run_dirs = list(args.run_dirs)
@@ -354,7 +391,7 @@ if __name__ == "__main__":
 
     for rd in run_dirs:
         try:
-            res = evaluate_one_run(rd, which=args.which)
+            res = evaluate_one_run(rd, which=args.which, overrides=overrides)
             res["source"] = "discovered"
             print(f"[OK] {rd}  -> test_acc={res['test_acc']:.4f}")
             results.append(res)
@@ -369,7 +406,7 @@ if __name__ == "__main__":
             try:
                 meta = r.to_dict()
                 meta.setdefault("which", args.which)
-                res = evaluate_one_ckpt(meta)
+                res = evaluate_one_ckpt(meta, overrides=overrides)
                 print(f"[OK] {meta['ckpt_path']} -> test_acc={res['test_acc']:.4f}")
                 results.append(res)
             except Exception as e:
@@ -382,7 +419,7 @@ if __name__ == "__main__":
                 meta = infer_meta_from_filename(pth)
                 meta["ckpt_path"] = pth
                 meta.setdefault("which", args.which)
-                res = evaluate_one_ckpt(meta)
+                res = evaluate_one_ckpt(meta, overrides=overrides)
                 print(f"[OK] {pth} -> test_acc={res['test_acc']:.4f}")
                 results.append(res)
             except Exception as e:
