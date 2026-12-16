@@ -47,7 +47,7 @@ DATIC-CL/
 │   ├── rvl_cdip_dataset_100k.csv           # The 100,000 sampled images (index, path, label, file, newpath_jpg)
 │   ├── combined_features_with_cosine.csv   # Five textual image features for the 100,000 images
 │   └── splits/                             # Train / val / test splits and the difficulty CSVs used in the paper
-├── data_samples/               # 224x224 JPEG copies of the 100k images (newpath_jpg; not tracked)
+├── data_samples/               # 224x224 JPEG copies (newpath_jpg); 10 examples per class are included
 ├── figures/
 └── requirements.txt
 ```
